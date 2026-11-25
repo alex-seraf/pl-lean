@@ -18,7 +18,7 @@ Here is the correspondence that we will build, one row at a time:
     --------------------  ---------------------------  ---------------------------
     P → Q   (implies)     A → B     (functions)        P → Q
     P ∧ Q   (and)         A × B     (pairs)            P ∧ Q
-    P ∨ Q   (or)          A ⊕ B     (tagged unions)    P ∨ Q
+    P ∨ Q   (or)          A ⊕ B     (tagged unions)   P ∨ Q
     True                  Unit                         True
     False                 Empty                        False
     ¬P      (not)         A → Empty                    ¬P   (i.e., P → False)
@@ -109,9 +109,15 @@ __Checkpoint 1__  Which of the following examples is a *proof* and which is a *p
 Is `2 + 2 = 5` a proposition?  Can you prove it?
 -/
 
-example : 2 + 2 = 4 := rfl
-example : Nat := 2 + 2
-example : Bool := true
+
+example : 2 + 2 = 4 := rfl  -- Dimostrazione (Prop)
+#check (2+2=4)
+
+example : Nat := 2 + 2      -- Programma (Nat - Type)
+#check (Nat)
+
+example : Bool := true      -- Programma (Bool - Type)
+#check (Bool)
 
 /-
 __Checkpoint 2__  Predict the types of the following three expressions,
@@ -120,9 +126,16 @@ third mention `Prop` in the binder: they are *polymorphic* in a proposition `P`,
 exactly like the polymorphic functions of the previous lab were polymorphic in a type.
 -/
 
+-- Tipo: {A : Type} -> A -> A (Identità)
 #check (fun {A : Type} (a : A) => a)
+
+-- Tipo: {P : Prop} -> P -> P (Identità)
 #check (fun {P : Prop} (p : P) => p)
+
+-- Tipo: {A B : Type} -> A -> B -> A
 #check (fun {A B : Type} (a : A) (_ : B) => a)
+
+-- Tipo: {P Q : Prop} -> P -> Q -> P
 #check (fun {P Q : Prop} (p : P) (_ : Q) => p)
 
 
@@ -225,7 +238,9 @@ __Checkpoint 3__  Prove the K combinator in tactic mode.
 -/
 
 theorem k_tac {P Q : Prop} : P → Q → P := by
-  sorry
+  intro p
+  intro q
+  exact p
 
 
 /-
@@ -294,7 +309,7 @@ It is inhabited by functions that take as input an element `a : A` and a functio
 -/
 
 theorem mp_term_data {A B : Prop} : A → (A → B) → B :=
-  sorry
+  fun x f => f x
 
 /-
 In logic, the type above is a proposition known as **modus ponens**:
@@ -306,10 +321,13 @@ Write proofs (both in term mode and tactic mode) for it.
 -/
 
 theorem mp_term {P Q : Prop} : P → (P → Q) → Q :=
-  sorry
+  fun x f => f x
 
 theorem mp_tac {P Q : Prop} : P → (P → Q) → Q := by
-  sorry
+  intro p
+  intro pq
+  apply pq
+  exact p
 
 
 end Implication
@@ -416,9 +434,9 @@ Do you expect Lean to accept the following claim, which says that they are *equa
 And what about the second and the third claims?
 -/
 
--- example : @and_left_tac = @and_left_term := rfl
+example : @and_left_tac = @and_left_term := rfl
 -- example (a b : Nat) : a = b := rfl
--- example : @fst_term = @fst_tac := rfl
+example : @fst_term = @fst_tac := rfl
 
 /-
 The first claim is accepted. Indeed, Lean treats all proofs of the same proposition as
@@ -428,7 +446,10 @@ proof are, for Lean, the same object.
 
 The second claim is (of course) rejected: two arbitrary numbers are not always equal.
 
-The third claim is accepted, but not because of proof irrelevance: `A × B` is a type of data, not a proposition.  It is accepted because the two functions are *definitionally* equal. Unfolding the definitions, `rcases` produces `Prod.casesOn p (fun a _ => a)`, and Lean reduces this to `p.1` using *structure eta*: a pair `p` is definitionally equal to the
+The third claim is accepted, but not because of proof irrelevance: `A × B` is a type of data,
+not a proposition.  It is accepted because the two functions are *definitionally* equal.
+Unfolding the definitions, `rcases` produces `Prod.casesOn p (fun a _ => a)`, and Lean reduces
+this to `p.1` using *structure eta*: a pair `p` is definitionally equal to the
 pair `(p.1, p.2)` of its projections.  For data, `rfl` succeeds only when equality can be
 checked by unfolding and computation, which is stronger than "computing the same result
 on every input".
@@ -471,10 +492,12 @@ __Checkpoint 5__ Check that the same proofs hold when switching from types to pr
 -/
 
 theorem and_swap_term {P Q : Prop} : P ∧ Q → Q ∧ P :=
-  sorry
+  fun ⟨p, q⟩ => ⟨q, p⟩
 
 theorem and_swap_tac {P Q : Prop} : P ∧ Q → Q ∧ P := by
-  sorry
+  intro h
+  rcases h with ⟨a, b⟩
+  exact ⟨b,a⟩
 
 
 /- ## Exercise: Currying and uncurrying (difficulty: 2/4)
@@ -484,16 +507,38 @@ Hint: to use a hypothesis `f : P ∧ Q → R` you must first build a proof of `P
 to use `h : P ∧ Q` as a function argument, take its components `h.1` and `h.2`. -/
 
 theorem curry_tac {P Q R : Prop} : (P ∧ Q → R) → P → Q → R := by
-  sorry
+  intro h
+  intro p
+  intro q
+  apply h
+  constructor
+  .
+    exact p
+  .
+    exact q
 
 theorem curry_term {P Q R : Prop} : (P ∧ Q → R) → P → Q → R :=
-  sorry
+  fun f p q => f ⟨p, q⟩
 
 theorem uncurry_tac {P Q R : Prop} : (P → Q → R) → P ∧ Q → R := by
-  sorry
+  intro h
+  intro pq
+  apply h
+  . rcases pq with ⟨h1, _⟩
+    exact h1
+  . rcases pq with ⟨_, h2⟩
+    exact h2
+
+theorem uncurry_tac₂ {P Q R : Prop} : (P → Q → R) → P ∧ Q → R := by
+  intro h
+  intro pq
+  rcases pq with ⟨h1, h2⟩
+  apply h
+  . exact h1
+  . exact h2
 
 theorem uncurry_term {P Q R : Prop} : (P → Q → R) → P ∧ Q → R :=
-  sorry
+  fun f ⟨p, q⟩ => f p q
 
 end Conjunction
 
@@ -573,25 +618,37 @@ __Checkpoint 7__  Decide, without trying, which of the following are provable.
 Ask yourself for each one: *can I write a total function of this type?*
 (Think of what the function receives as input, and which values it can build.)
 
-    (a)  P ∧ Q → P
-    (b)  P ∨ Q → P
-    (c)  P → P ∨ Q
-    (d)  P → P ∧ Q
-    (e)  P ∧ Q → P ∨ Q
-    (f)  P ∨ Q → P ∧ Q
+    (a)  P ∧ Q → P        Dimostrabile
+    (b)  P ∨ Q → P        Non dimostrabile
+    (c)  P → P ∨ Q        Dimostrabile
+    (d)  P → P ∧ Q        Non dimostrabile
+    (e)  P ∧ Q → P ∨ Q    Dimostrabile
+    (f)  P ∨ Q → P ∧ Q    Non dimostrabile
 -/
+
 
 
 /- ## Exercise: Elimination Rule (difficulty: 2/4)__
 
-Prove the *elimination rule* of disjunction: if `P` implies `R` and `Q` implies `R`, then `P ∨ Q` implies `R`.  Tactic proof and term proof.
+Prove the *elimination rule* of disjunction: if `P` implies `R` and `Q` implies `R`, then `P ∨ Q` implies `R`.
+Tactic proof and term proof.
 -/
 
 theorem or_elim_tac {P Q R : Prop} : (P → R) → (Q → R) → P ∨ Q → R := by
-  sorry
+  intro h1 h2 h3
+  rcases h3 with p|q
+  .
+    apply h1
+    exact p
+  .
+    apply h2
+    exact q
 
 theorem or_elim_term {P Q R : Prop} : (P → R) → (Q → R) → P ∨ Q → R :=
-  sorry
+  fun f => fun g => fun a =>
+    match a with
+    | .inl x1 => f x1
+    | .inr x2 => g x2
 
 end Disjunction
 
@@ -734,10 +791,20 @@ Give tactic proof and term proof of:
 -/
 
 theorem contrapositive_term {P Q : Prop} : (P → Q) → ¬Q → ¬P :=
-  sorry
+  fun pq nq p => nq (pq p)
+
+theorem contrapositive_term₂ {P Q : Prop} : (P → Q) → (Q → False) → (P → False) :=
+  fun pq qf p => qf (pq p)
 
 theorem contrapositive_tac {P Q : Prop} : (P → Q) → ¬Q → ¬P := by
-  sorry
+  intro pq
+  intro nq
+  intro p
+  apply nq
+  apply pq
+  exact p
+
+
 
 end Falsity_and_negation
 
@@ -788,11 +855,22 @@ theorem imp_true_tactic {P : Prop} : P → True := by
 /- __Exercise (difficulty: 1/4__ Prove that `True` is neutral for conjunction.
 Conversely, from a proof of `P`, we can construct a proof of `True ∧ P`. -/
 
-theorem true_and_elim {P : Prop} : True ∧ P → P := by
-  sorry
+theorem true_and_elim_term {P : Prop} : True ∧ P → P :=
+  fun pair => pair.2
 
-theorem true_and_intro {P : Prop} : P → True ∧ P := by
-  sorry
+theorem true_and_elim_tac {P : Prop} : True ∧ P → P := by
+  intro h
+  rcases h with ⟨h1, h2⟩
+  exact h2
+
+theorem true_and_intro_term {P : Prop} : P → True ∧ P :=
+  fun p => And.intro True.intro p
+
+theorem true_and_intro_tac {P : Prop} : P → True ∧ P := by
+  intro p
+  constructor
+  . exact True.intro
+  . exact p
 
 end True
 
@@ -841,9 +919,15 @@ one mentions the axiom of choice (from which `Classical.em` is derived).
 `(¬Q → ¬P) → (P → Q)`, which is classical. -/
 
 theorem contrapositive_conv_tac {P Q : Prop} : (¬Q → ¬P) → (P → Q) := by
-  sorry
+  intro nqnp
+  intro p
+  apply Classical.byContradiction
+  intro nq
+  apply nqnp nq
+  exact p
 
+-- (¬Q → ¬P) → (P → Q) = ((Q → False) → (P → False)) → (P → Q)
 theorem contrapositive_conv_term {P Q : Prop} : (¬Q → ¬P) → (P → Q) :=
-  sorry
+  fun nqnp p => Classical.byContradiction (fun nq => nqnp nq p)
 
 end Classical_boundary

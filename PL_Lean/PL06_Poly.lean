@@ -653,18 +653,13 @@ def isEmptyL {A : Type} (xs : List A) : Bool :=
   | [] => true
   | _ => false
 
-<<<<<<< HEAD
 
 example : isEmptyL ([] : List Bool) = true  := by rfl
 example : isEmptyL [true, false] = false    := by rfl
-=======
-example : isEmptyL [true, false] = false    := by sorry
-example : isEmptyL ([] : List Bool) = true  := by sorry
 
 /- Notice that the type annotation in the last example is necessary: try it! -/
 -- example : isEmptyL [] = true  := by sorry
 
->>>>>>> upstream/main
 
 /-
 __Exercise (difficulty: 2/4)__ Prove that a list `l` is empty if and only if
