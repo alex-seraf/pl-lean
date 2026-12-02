@@ -18,25 +18,37 @@ to respect the types.
 -/
 
 example {A : Type} : A → List A :=
-  sorry
+  fun x => [x]
 
 example {A : Type} : List A → Option A :=
-  sorry
+  fun l => match l with
+  | [] => none
+  | x :: _ => some x
 
 example {A : Type} {B : Type} : (A → B) → Option A → Option B :=
-  sorry
+  fun f opa => match opa with
+  | none => none
+  | some x => some (f x)
 
 example {A : Type} {B : Type} : (A → B) → List A → List B :=
-  sorry
+  fun f l1 => match l1 with
+  | [] => []
+  | x :: _ => [f x]
 
 example {A : Type} {B : Type} : List (A × B) → List A :=
-  sorry
+  fun lab => List.map Prod.fst lab
+
+def foo {A B : Type} : List A → List B → List (A × B) :=
+  fun la lb =>
+  match la, lb with
+  | e1::tl1, e2::tl2 => (e1,e2) :: foo tl1 tl2
+  | _, _ => []
 
 example {A B : Type} : List A → List B → List (A × B) :=
-  sorry
+  foo
 
 example {A : Type} : List A -> List (A ⊕ A) :=
-  sorry
+  fun la => List.map Sum.inl la
 
 
 end Type_reconstruction

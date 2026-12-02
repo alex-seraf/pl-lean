@@ -17,10 +17,11 @@ Give both tactic proof and term proof.
 -/
 
 theorem flip_term {P Q R : Prop} : (P → Q → R) → Q → P → R :=
-  sorry
+  fun pqr q p => pqr p q
 
 theorem flip_tac {P Q R : Prop} : (P → Q → R) → Q → P → R := by
-  sorry
+  intro h1 h2 h3
+  apply h1 h3 h2
 
 end Permutation_combinator
 
@@ -39,10 +40,12 @@ for each of them.
 -/
 
 theorem s_term {P Q R : Prop} : (P → Q → R) → (P → Q) → P → R :=
-  sorry
+  fun pqr pq p => pqr p (pq p)
 
 theorem s_tac {P Q R : Prop} : (P → Q → R) → (P → Q) → P → R := by
-  sorry
+  intro h1 h2 h3
+  apply h1 h3
+  exact h2 h3
 
 end S_combinator
 
@@ -56,16 +59,22 @@ Prove both the data version and the logical version, each in tactic mode and in 
 -/
 
 def assoc_prod_tac {A B C : Type} : (A × B) × C → A × (B × C) := by
-  sorry
+  intro h1
+  rcases h1 with ⟨e1, ec⟩
+  rcases e1 with ⟨ea, eb⟩
+  exact (ea, eb, ec)
 
 def assoc_prod_term {A B C : Type} : (A × B) × C → A × (B × C) :=
-  sorry
+  fun ((a, b), c) => (a, (b, c))
 
 theorem and_assoc_tac {P Q R : Prop} : (P ∧ Q) ∧ R → P ∧ (Q ∧ R) := by
-  sorry
+  intro h1
+  rcases h1 with ⟨e1, ec⟩
+  rcases e1 with ⟨ea, eb⟩
+  exact ⟨ea, eb, ec⟩
 
 theorem and_assoc_term {P Q R : Prop} : (P ∧ Q) ∧ R → P ∧ (Q ∧ R) :=
-  sorry
+  fun ⟨⟨a, b⟩, c⟩ => ⟨a, ⟨b, c⟩⟩
 
 
 end Conjunction_associativity

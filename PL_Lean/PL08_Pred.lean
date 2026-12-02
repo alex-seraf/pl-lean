@@ -270,11 +270,19 @@ then every `x` satisfies `P` or `Q`. -/
 
 theorem forall_or {A : Type} {P Q : A → Prop} :
     (∀ x, P x) ∨ (∀ x, Q x) → ∀ x, P x ∨ Q x := by
-  sorry
+  intro h
+  intro x
+  rcases h with h1 | h2
+  . left
+    apply h1 x
+  . right
+    apply h2 x
 
 theorem forall_or_term {A : Type} {P Q : A → Prop} :
     (∀ x, P x) ∨ (∀ x, Q x) → ∀ x, P x ∨ Q x :=
-  sorry
+  fun h x => match h with
+  | .inl p => .inl (p x)
+  | .inr q => .inr (q x)
 
 /-
 Note that the previous proof works as well to show the following type is inhabited.
@@ -336,21 +344,23 @@ following constraints.
 -/
 
 theorem exists_pair : ∃ n : Nat, ∃ m : Nat, n + m = 5 ∧ n+1 = m := by
-  sorry
+  exists 2
+  exists 3
 
 /- In the proof term, be aware that your goal is a conjunction. -/
 theorem exists_pair_term : ∃ n : Nat, ∃ m : Nat, (n + m = 5 ∧ n+1 = m) :=
-  sorry
+  ⟨2, ⟨3, ⟨rfl, rfl⟩⟩⟩
 
 
 /- __Exercise (difficulty: 1/4)__ Existential introduction:
 if `a` satisfies `P`, then there exists some `x` that satisfies `P`. -/
 
 theorem exists_intro {A : Type} {P : A → Prop} (a : A) : P a → ∃ x, P x := by
-  sorry
+  intro h
+  exists a
 
 theorem exists_intro_term {A : Type} {P : A → Prop} (a : A) : P a → ∃ x, P x :=
-  sorry
+  fun h => ⟨a, h⟩
 
 
 /- The following proof shows how to use an existential in the context.
@@ -370,7 +380,7 @@ theorem exists_mono {A : Type} {P Q : A → Prop} :
 
 theorem exists_mono_term {A : Type} {P Q : A → Prop} :
     (∀ x, P x → Q x) → (∃ x, P x) → ∃ x, Q x :=
-    fun f ⟨a,pa⟩ => ⟨a,f a pa⟩
+    fun f ⟨a, pa⟩ => ⟨a, f a pa⟩
 
 
 /- __Exercise (difficulty: 2/4)__ If some `x` satisfies both `P` and `Q`,
@@ -378,7 +388,12 @@ then some `x` satisfies `P` and some `x` satisfies `Q`. -/
 
 theorem exists_and {A : Type} {P Q : A → Prop} :
     (∃ x, P x ∧ Q x) → (∃ x, P x) ∧ (∃ x, Q x) := by
-  sorry
+  intro h
+  rcases h with ⟨a, pa_qa⟩
+  rcases pa_qa with ⟨pa, qa⟩
+  constructor
+  . exists a
+  . exists a
 
 
 /-
@@ -396,7 +411,11 @@ is related by `R` to every `y`, then every `y` is related to some `x`. -/
 
 theorem exists_forall_forall_exists {A B : Type} {R : A → B → Prop} :
     (∃ x, ∀ y, R x y) → ∀ y, ∃ x, R x y := by
-  sorry
+  intro h
+  intro b
+  rcases h with ⟨a, p_ay⟩
+  exists a
+  apply p_ay b
 
 
 /-
@@ -426,7 +445,15 @@ satisfy `P`. -/
 
 theorem not_exists_forall_not {A : Type} {P : A → Prop} :
   (¬ ∃ x, P x) ↔ ∀ x, ¬ P x := by
-  sorry
+  constructor
+  . intro h
+    intro x
+    intro px
+    apply h   -- Backward reasoning ¬∃ x, P x := (∃ x, P x) → False
+    exists x
+  . intro h
+    simp      -- Semplificazione ¬∃ x, P x := ∀ (x : A), ¬P x
+    exact h
 
 end Negation
 
@@ -470,16 +497,35 @@ theorem forall_nil_tac {A : Type} {P : A → Prop} : ∀ x ∈ ([] : List A), P 
   intro x hx
   cases hx
 
-theorem forall_nil_term {A : Type} {P : A → Prop} : ∀ x ∈ ([] : List A), P x :=
+theorem forall_nil_term₁ {A : Type} {P : A → Prop} : ∀ x ∈ ([] : List A), P x :=
   fun _ hx => nomatch hx
+
+theorem forall_nil_term₂ {A : Type} {P : A → Prop} : ∀ x, x ∈ ([] : List A) → P x :=
+  fun _x hx => nomatch hx
 
 /- __Exercise (difficulty: 1/4)__ Prove the dual result of `forall_nil` for exists. -/
 
-theorem not_exists_nil_tac {A : Type} {P : A → Prop} : ¬ ∃ x ∈ ([] : List A), P x := by
-  sorry
+theorem not_exists_nil_tac₁ {A : Type} {P : A → Prop} : ¬ ∃ x ∈ ([] : List A), P x := by
+  intro h
+  rcases h with ⟨a, ha⟩
+  rcases ha with ⟨hl, hr⟩
+  contradiction
 
-theorem not_exists_nil_term {A : Type} {P : A → Prop} : ¬ ∃ x ∈ ([] : List A), P x :=
-  sorry
+theorem not_exists_nil_tac₂ {A : Type} {P : A → Prop} : ¬ ∃ x ∈ ([] : List A), P x := by
+  intro h
+  nomatch h
+
+theorem not_exists_nil_tac₃ {A : Type} {P : A → Prop} : ¬ ∃ x ∈ ([] : List A), P x := by
+  intro h
+  rcases h with ⟨a, ha⟩
+  rcases ha with ⟨hl, hr⟩
+  cases hl
+
+theorem not_exists_nil_term₁ {A : Type} {P : A → Prop} : ¬ ∃ x ∈ ([] : List A), P x :=
+  fun ⟨w, _⟩ => nomatch w
+
+theorem not_exists_nil_term₂ {A : Type} {P : A → Prop} : ¬ ∃ x ∈ ([] : List A), P x :=
+  fun h => nomatch h
 
 end Bounded_quantifiers
 
@@ -547,7 +593,7 @@ method of disproving a universal conjecture by giving a counterexample.
 theorem counterexample_disproves_forall {A : Type} {P : A → Prop} :
     (∃ x, ¬ P x) → ¬ ∀ x, P x := by
   intro hcex hall
-  rcases hcex with ⟨a,npa⟩
+  rcases hcex with ⟨a, npa⟩
   have pa : P a := hall a
   exact npa pa      -- contradiction
 
@@ -629,8 +675,9 @@ __Exercise (difficulty: 1/4)__ Disprove the following purported logical law.
 -/
 
 example : ¬ (∀ P Q : Prop, P ∨ Q → P) := by
-  sorry
-
+  intro h
+  apply h False True
+  simp
 
 end Disproving_false_conjectures
 
@@ -717,15 +764,16 @@ The elimination rule is *substitution of equals* (Leibniz's principle): if `a = 
 __Checkpoint 6__  Which of the following claims does Lean accept, and why?
 -/
 
--- example (n : Nat) : n + 0 = n := rfl
--- example (n : Nat) : 0 + n = n := rfl
--- example : 2 + 2 = 4 := rfl
+example (n : Nat) : n + 0 = n := rfl
+-- example (n : Nat) : 0 + n = n := rfl ---> NO
+example : 2 + 2 = 4 := rfl
 
 
 /- __Exercise (difficulty: 1/4)__ Symmetry of equality.  -/
 
 theorem eq_symm {A : Type} {a b : A} : a = b → b = a := by
-  sorry
+  intro h
+  rw[h]
 
 end Equality
 
@@ -823,7 +871,8 @@ theorem sqrt4_exists : ∃ n : Nat, n * n = 4 :=
   ⟨2, rfl⟩
 
 /-
-Although the proof of `sqrt4_exists` was constructed using the witness 2, its type only exposes an existential proposition. Lean does not allow an arbitrary proof of `∃ n, P n` to be eliminated into computational data such as `Nat`.
+Although the proof of `sqrt4_exists` was constructed using the witness 2, its type only exposes an existential proposition.
+Lean does not allow an arbitrary proof of `∃ n, P n` to be eliminated into computational data such as `Nat`.
 
 With a **subtype**, instead, the witness is deliberately stored as data and can be accessed through `.val`.
 
