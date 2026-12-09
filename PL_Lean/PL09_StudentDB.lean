@@ -149,7 +149,7 @@ define the state invariant `ValidGrades`.
 -/
 
 def ValidStudent (s : Student) : Prop :=
-  sorry
+  s.grade<=30 ∧ (s.laude = true → s.grade=30)
 
 
 /-
@@ -161,7 +161,7 @@ Since list membership is decidable, Lean can also compute `decide (2 ∈ [1, 2, 
 -/
 
 def ValidGrades (db : StudentDB) : Prop :=
-  sorry
+  ∀s ∈ db, ValidStudent s
 
 
 /-
@@ -172,7 +172,7 @@ Hint: similar to the definition of injectivity.
 -/
 
 def UniqueIds (db : StudentDB) : Prop :=
-  sorry
+  ∀s1 s2 : Student, s1 ∈ db ∧ s2 ∈ db → s1.id = s2.id → s1 = s2
 
 
 /-
@@ -199,13 +199,13 @@ def dbDuplicate : StudentDB :=
 /- A student has passed exactly when their grade is at least 18. -/
 
 def PassedSpec (isPassed : Student → Bool) : Prop :=
-  sorry
+  ∀s : Student, isPassed s = true ↔ s.grade>=18
 
 
 /- Searching the empty database always returns `none`. -/
 
 def FindEmptySpec (find : Nat → StudentDB → Option Student) (empty : StudentDB) : Prop :=
-  sorry
+  ∀id : Nat, find id empty = none
 
 
 /-
@@ -216,7 +216,7 @@ happens when an older record has the same identifier: the new record takes prece
 def FindAddSpec
     (find : Nat → StudentDB → Option Student)
     (add : Student → StudentDB → StudentDB) : Prop :=
-  sorry
+  ∀s : Student, ∀db : StudentDB, find s.id (add s db) = some s
 
 
 /- Adding a student `s` does not affect searches for students with a different identifier. -/
@@ -224,7 +224,7 @@ def FindAddSpec
 def FindAddOtherSpec
     (find : Nat → StudentDB → Option Student)
     (add : Student → StudentDB → StudentDB) : Prop :=
-  sorry
+  ∀s : Student, ∀id : Nat, ∀db : StudentDB, s.id ≠ id → find id db = find id (add s db)
 
 /-
 __Checkpoint__ Does the specification guarantee the following property?
@@ -246,7 +246,7 @@ Hint: keep this spec in mind when implementing `removeStudent`.
 def FindRemoveSpec
     (find : Nat → StudentDB → Option Student)
     (remove : Nat → StudentDB → StudentDB) : Prop :=
-  sorry
+  ∀s : Student, ∀db : StudentDB, find s.id (remove s.id db) = none
 
 
 /-
@@ -258,7 +258,7 @@ This spec will be useful when proving that removal preserves state invariants.
 -/
 
 def RemoveSubsetSpec (remove : Nat → StudentDB → StudentDB) : Prop :=
-  sorry
+  ∀s : Student, ∀id : Nat, ∀db : StudentDB, s ∈ (remove id db) → s ∈ db
 
 
 /-
@@ -281,7 +281,7 @@ Hint: take inspiration from `FindAddOtherSpec`.
 def FindRemoveOtherSpec
     (find : Nat → StudentDB → Option Student)
     (remove : Nat → StudentDB → StudentDB) : Prop :=
-  sorry
+  ∀id1 : Nat, ∀id2 : Nat, ∀db : StudentDB, id1 ≠ id2 → find id1 db = find id1 (remove id2 db)
 
 
 /-
@@ -294,8 +294,10 @@ such that the search returns `some s`, and the grade of `s` is at least 18.
 
 def HasPassedSpec
     (find : Nat → StudentDB → Option Student)
-    (hasPassed : Nat → StudentDB → Bool) : Prop :=
-  sorry
+    (hasPassed : Nat → StudentDB → Bool)
+    (passed : Student → Bool) : Prop :=
+  ∀id : Nat, ∀db : StudentDB,
+  hasPassed id db = true ↔ ∃s : Student, find id db = some s ∧ PassedSpec passed ∧ passed s
 
 
 /-
@@ -307,7 +309,7 @@ Hint: `db.filter isPassed` is the list of the records of `db` that satisfy `isPa
 def CountPassedSpec
     (isPassed : Student → Bool)
     (count : StudentDB → Nat) : Prop :=
-  sorry
+  ∀db : StudentDB, count db = List.length (List.filter isPassed db)
 
 
 /-
@@ -322,37 +324,41 @@ The specifications must therefore state the necessary preconditions.
 /- The empty database satisfies `ValidGrades` -/
 
 def EmptyValidGrades (empty : StudentDB) : Prop :=
-  sorry
+  ValidGrades empty = true
 
 
 /- Adding a record preserves `ValidGrades`. -/
 
 def AddPreservesValidGrades (add : Student → StudentDB → StudentDB) : Prop :=
-  sorry
+  ∀s : Student, ∀db : StudentDB,
+  ValidStudent s = true → ValidGrades db = true → ValidGrades (add s db) = true
 
 
 /- Removing a record preserves `ValidGrades`. -/
 
 def RemovePreservesValidGrades (remove : Nat → StudentDB → StudentDB) : Prop :=
-  sorry
+  ∀id : Nat, ∀db : StudentDB,
+  ValidGrades db → ValidGrades (remove id db)
 
 
 /- The empty database satisfies `UniqueIds` -/
 
 def EmptyUniqueIds (empty : StudentDB) : Prop :=
-  sorry
+  UniqueIds empty = true
 
 
 /- Adding a record preserves `UniqueIds`. -/
 
 def AddPreservesUniqueIds (add : Student → StudentDB → StudentDB) : Prop :=
-  sorry
+  ∀s : Student, ∀db : StudentDB,
+  UniqueIds db → (∀t ∈ db, s.id ≠ t.id) → UniqueIds (add s db)
 
 
 /- Removing a record preserves `UniqueIds`. -/
 
 def RemovePreservesUniqueIds (remove : Nat → StudentDB → StudentDB) : Prop :=
-  sorry
+  ∀id : Nat, ∀db : StudentDB,
+  UniqueIds db  → UniqueIds (remove id db)
 
 
 /-
@@ -373,7 +379,7 @@ structure StudentDBContract (ops : StudentDBOps) : Prop where
   find_remove_correct         : FindRemoveSpec ops.findStudent ops.removeStudent
   find_remove_other_correct   : FindRemoveOtherSpec ops.findStudent ops.removeStudent
   remove_subset_correct       : RemoveSubsetSpec ops.removeStudent
-  has_passed_correct          : HasPassedSpec ops.findStudent ops.hasPassed
+  has_passed_correct          : HasPassedSpec ops.findStudent ops.hasPassed ops.passed
   count_passed_correct        : CountPassedSpec ops.passed ops.countPassed
 
   empty_valid                 : EmptyValidGrades ops.emptyDB
@@ -399,32 +405,32 @@ remember that testing a few examples does not prove the specifications for all i
 -/
 
 def passed (s : Student) : Bool :=
-  sorry
-
+  if s.grade >= 18 then true else false
 
 def emptyDB : StudentDB :=
-  sorry
-
+  []
 
 def addStudent (s : Student) (db : StudentDB) : StudentDB :=
-  sorry
-
+  s :: db
 
 def findStudent (id : Nat) : StudentDB → Option Student
-  := sorry
-
+  | [] => none
+  | e :: tl => if e.id=id then some e else findStudent id tl
 
 def removeStudent (id : Nat) : StudentDB → StudentDB
-  := sorry
-
+  | [] => []
+  | e :: tl => if e.id=id
+    then removeStudent id tl
+    else e :: (removeStudent id tl)
 
 def hasPassed (id : Nat) (db : StudentDB) : Bool :=
-  sorry
-
+  match (findStudent id db) with
+  | none => false
+  | some s => passed s
 
 def countPassed : StudentDB → Nat
-  := sorry
-
+  | [] => 0
+  | e :: tl => if passed e then 1+(countPassed tl) else (countPassed tl)
 
 /- We pack the functions of the implementation into `StudentDBOps` structure. -/
 
@@ -461,7 +467,8 @@ the student has passed the exam. In both cases, `simp [h]` completes the proof.
 -/
 
 theorem list_passed_correct : PassedSpec passed := by
-  sorry
+  simp[PassedSpec]
+  simp[passed]
 
 
 /-
@@ -471,7 +478,10 @@ Hint: the statement holds by computation.
 -/
 
 theorem list_find_empty_correct : FindEmptySpec findStudent emptyDB := by
-  sorry
+  unfold FindEmptySpec
+  unfold findStudent
+  unfold emptyDB
+  simp
 
 
 /-
@@ -481,7 +491,9 @@ Hint: unfold the spec, intro, and simplify.
 -/
 
 theorem list_find_add_correct : FindAddSpec findStudent addStudent := by
-  sorry
+  simp[FindAddSpec]
+  simp[addStudent]
+  simp[findStudent]
 
 
 /-
@@ -492,7 +504,13 @@ Derive `s.id ≠ id` from the hypothesis.
 -/
 
 theorem list_find_add_other_correct : FindAddOtherSpec findStudent addStudent := by
-  sorry
+  unfold FindAddOtherSpec
+  intro s1 id db
+  intro hne
+  simp[findStudent, addStudent]
+  intro h
+  contradiction
+
 
 
 /-
@@ -503,7 +521,20 @@ and rewrite with the unfolding lemmas.
 -/
 
 theorem list_find_remove_correct : FindRemoveSpec findStudent removeStudent := by
-  sorry
+  unfold FindRemoveSpec
+  intro s db
+  -- Utilizzo di induction perché l'implementazione di removeStudent è ricorsiva
+  induction db with
+  -- Caso lista vuota
+  | nil => rfl
+  -- Caso lista piena
+  -- ih: rimuovere 's' da 'db1' e poi fare una findStudent di 's' restituisce none (s rimosso)
+  -- goal: rimuovere 's' da 'a::db1' e poi fare una findStudent di 's' restituisce none (s rimosso)
+  | cons a db1 ih =>
+    -- Suddivisione per casi (la testa della lista 'a' ha 'id' uguale/diverso da 's')
+    by_cases h : a.id=s.id
+    . simp[removeStudent, h, ih]
+    . simp[findStudent, removeStudent, h, ih]
 
 
 /-
@@ -516,7 +547,21 @@ to a contradictory hypothesis.
 -/
 
 theorem list_find_remove_other_correct : FindRemoveOtherSpec findStudent removeStudent := by
-  sorry
+  unfold FindRemoveOtherSpec
+  intro id1 id2 db
+  intro hne
+  induction db with
+  | nil => rfl
+  | cons a db1 ih =>
+    by_cases h : a.id = id1
+    . simp[findStudent, removeStudent, h, hne]
+    . by_cases h2 : a.id = id2
+      . simp[removeStudent, h2]
+        simp[findStudent, h]
+        rw[ih]
+      . simp[removeStudent, h2]
+        simp[findStudent, h]
+        rw[ih]
 
 
 /-
@@ -529,7 +574,27 @@ by some simplifications, using the induction hypothesis.
 -/
 
 theorem list_remove_subset_correct : RemoveSubsetSpec removeStudent := by
-  sorry
+  unfold RemoveSubsetSpec
+  intro s
+  intro id
+  intro db
+  intro hsrem
+  induction db with
+  | nil =>
+    simp[removeStudent] at hsrem
+  | cons s2 db' ih =>
+    by_cases hcases : s2.id = id
+    . rw[<-hcases] at hsrem
+      simp[removeStudent] at hsrem
+      simp
+      right
+      apply ih
+      rw[<-hcases]
+      exact hsrem
+    . simp[removeStudent, hcases] at hsrem
+      rcases hsrem with c1 | c2
+      . simp[c1]
+      . simp[c2, ih]
 
 
 /-
@@ -539,8 +604,28 @@ Hint: unfold `hasPassed` and then proceed by `cases hfind : findStudent id db wi
 The rest is surprisingly simple by `simp`.
 -/
 
-theorem list_has_passed_correct : HasPassedSpec findStudent hasPassed := by
-  sorry
+theorem list_has_passed_correct : HasPassedSpec findStudent hasPassed passed := by
+  unfold hasPassed
+  intro id
+  intro db
+  cases hfind : findStudent id db with
+  | none =>
+    simp[hfind]
+  | some s =>
+    simp[hfind]
+    intro hps
+    unfold PassedSpec
+    intro s2
+    constructor
+    . intro hps2
+      simp[passed] at hps2
+      simp
+      exact hps2
+    . intro hs2g
+      simp at hs2g
+      simp[passed]
+      exact hs2g
+
 
 
 /-
@@ -551,7 +636,22 @@ The rest of the proof is surprisingly simple.
 -/
 
 theorem list_count_passed_correct : CountPassedSpec passed countPassed := by
-  sorry
+  unfold CountPassedSpec
+  intro db
+  induction db with
+  | nil =>
+    rfl
+  | cons s db' ih =>
+    cases h : passed s with
+    | false =>
+      simp[h]
+      rw[<-ih]
+      simp[countPassed]
+      exact h
+    | true =>
+      simp[h, countPassed]
+      rw[ih]
+      omega
 
 
 
@@ -564,7 +664,7 @@ __Exercise (difficulty: 1/4)__ Prove that `impl` respects `EmptyValidGrades`.
 -/
 
 theorem list_empty_valid : EmptyValidGrades emptyDB := by
-  sorry
+  simp[emptyDB, EmptyValidGrades, ValidGrades]
 
 
 /-
@@ -575,7 +675,16 @@ Proceed by `rcases ht`.
 -/
 
 theorem list_add_preserves_valid : AddPreservesValidGrades addStudent := by
-  sorry
+  unfold AddPreservesValidGrades
+  intro s db
+  intro h1
+  intro h2
+  simp at h1
+  simp[ValidGrades] at h2
+  simp[addStudent, ValidGrades]
+  constructor
+  . exact h1
+  . apply h2
 
 
 /-
@@ -584,9 +693,17 @@ __Exercise (difficulty: 3/4)__ Prove that `impl` respects `RemovePreservesValidG
 After 5 intros, prove that `s ∈ db` by applying `list_remove_subset_correct`.
 -/
 
-
 theorem list_remove_preserves_valid : RemovePreservesValidGrades removeStudent := by
-  sorry
+  unfold RemovePreservesValidGrades
+  intro id db
+  intro h1
+  simp[ValidGrades]
+  intro s
+  intro h2
+  simp[ValidGrades] at h1
+  apply h1
+  apply list_remove_subset_correct
+  exact h2
 
 
 /-
@@ -594,7 +711,8 @@ __Exercise (difficulty: 1/4)__ Prove that `impl` respects `EmptyUniqueIds`.
 -/
 
 theorem list_empty_unique_ids : EmptyUniqueIds emptyDB := by
-  sorry
+  unfold emptyDB
+  simp[EmptyUniqueIds, UniqueIds]
 
 
 /-
@@ -605,7 +723,36 @@ Hint: after `intro db s hu hf x hx y hy hxy`, transform `hx` and `hy` into membe
 -/
 
 theorem list_add_preserves_unique_ids : AddPreservesUniqueIds addStudent := by
-  sorry
+  unfold AddPreservesUniqueIds
+  intro s db
+  intro h1
+  intro h2
+  simp[addStudent]
+  simp[UniqueIds]
+  intro s1 s2
+  intro h3
+  intro h4
+  intro h5
+  simp[UniqueIds] at h1
+  rcases h3 with h3l | h3r
+  . rcases h4 with h4l | h4r
+    . simp[h3l, h4l]
+      -- Introduzione di un lemma per applicare h2
+    . have h6 : s.id ≠ s2.id := by
+        apply h2 s2 h4r
+      -- h5 e h6 sono in contraddizione
+      rw[h3l] at h5
+      contradiction
+  . rcases h4 with h4l | h4r
+    . rw[h4l] at h5
+      have h6 : s.id ≠ s1.id := by
+        apply h2 s1 h3r
+      rw[Eq.comm] at h5
+      contradiction
+    . apply h1
+      exact h3r
+      exact h4r
+      exact h5
 
 
 /-
@@ -613,7 +760,21 @@ __Exercise (difficulty: 3/4)__ Prove that `impl` respects `RemovePreservesUnique
 -/
 
 theorem list_remove_preserves_unique_ids : RemovePreservesUniqueIds removeStudent := by
-  sorry
+  unfold RemovePreservesUniqueIds
+  intro id db
+  intro h1
+  simp[UniqueIds] at h1
+  unfold UniqueIds
+  intro s1 s2
+  intro h2
+  intro h3
+  rcases h2 with ⟨h2l, h2r⟩
+  apply h1
+  . apply list_remove_subset_correct
+    exact h2l
+  . apply list_remove_subset_correct
+    exact h2r
+  . exact h3
 
 
 /-
@@ -629,7 +790,24 @@ Hint: `constructor` produces one goal for each field of the contract; each goal 
 -/
 
 theorem listStudentDB_correct : StudentDBContract impl := by
-  sorry
+  unfold impl
+  constructor
+  . exact list_passed_correct
+  . exact list_find_empty_correct
+  . exact list_find_add_correct
+  . exact list_find_add_other_correct
+  . exact list_find_remove_correct
+  . exact list_find_remove_other_correct
+  . exact list_remove_subset_correct
+  . exact list_has_passed_correct
+  . exact list_count_passed_correct
+  . exact list_empty_valid
+  . exact list_add_preserves_valid
+  . exact list_remove_preserves_valid
+  . exact list_empty_unique_ids
+  . exact list_add_preserves_unique_ids
+  . exact list_remove_preserves_unique_ids
+
 
 /- Finally, note that our correctness proof does not depend on any classical axioms. -/
 
@@ -683,8 +861,18 @@ which is a contradiction by computation.
 -/
 
 theorem addNothing_violates_find_add : ¬ FindAddSpec findStudent addNothing := by
-  sorry
-
+  intro h
+  simp[FindAddSpec, addNothing] at h
+  -- Istanziamento di uno studente controesempio
+  let s_cex : Student := {id:=1, name:="", grade:=25, laude:=false}
+  -- Introduzione nuova ipotesi di appoggio
+  -- V1
+  have h2 := h s_cex emptyDB
+  -- V2
+  -- have h2 : findStudent s_cex.id emptyDB = some s_cex := by
+    -- exact h s_cex emptyDB
+  -- Semplificazione della contraddizione "some s_cex = none"
+  simp[findStudent, emptyDB] at h2
 
 /-
 __Exercise (difficulty: 2/4)__ Prove that `removeFirst` violates `FindRemoveSpec`.
@@ -699,7 +887,11 @@ use the database `[bugRecord, bugRecord]` and the identifier `1`; the search fin
 -/
 
 theorem removeFirst_violates_find_remove : ¬ FindRemoveSpec findStudent removeFirst := by
-  sorry
+  intro h
+  simp[FindRemoveSpec] at h
+  let s_cex : Student := {id:=1, name:="", grade:=25, laude:=false}
+  have h2 := h s_cex [s_cex, s_cex]
+  simp[removeFirst, findStudent] at h2
 
 
 /-
@@ -709,7 +901,9 @@ This motivates why we had to extend the specification of `remove` with `FindRemo
 -/
 
 theorem removeEverything_passes_find_remove : FindRemoveSpec findStudent removeEverything := by
-  sorry
+  unfold FindRemoveSpec
+  intro s db
+  simp[removeEverything, findStudent]
 
 
 /-
@@ -722,6 +916,13 @@ a proof that `2 ≠ 1`: `intro h3` and `cases h3`.
 
 theorem removeEverything_violates_find_remove_other :
     ¬ FindRemoveOtherSpec findStudent removeEverything := by
-  sorry
+  intro h
+  simp[FindRemoveOtherSpec] at h
+  let s_cex1 : Student := {id:=1, name:="", grade:=25, laude:=false}
+  let s_cex2 : Student := {id:=2, name:="", grade:=25, laude:=false}
+  have h2 := h s_cex1.id s_cex2.id [s_cex1, s_cex2]
+  simp[removeEverything, findStudent] at h2
+  simp[s_cex1, s_cex2] at h2
+
 
 end Detecting_bugs
